@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity Monitor Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .dashboard-container {
+            padding: 20px;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+            border: none;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        .stat-card h3 {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .stat-card p {
+            margin: 0;
+            opacity: 0.9;
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            padding: 20px;
+        }
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .period-selector {
+            margin: 20px 0;
+        }
+        .btn-period {
+            margin: 0 5px;
+        }
+        .btn-period.active {
+            background: #667eea;
+            color: white;
+        }
+        h2 {
+            color: #667eea;
+            font-weight: bold;
+        }
+        .refresh-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            border: none;
+            font-size: 24px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            cursor: pointer;
+            z-index: 1000;
+        }
+        .refresh-btn:hover {
+            background: #764ba2;
+            transform: rotate(180deg);
+            transition: all 0.3s;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🔍 Activity Monitor Dashboard</h1>
+            <p class="text-muted">Track your computer and internet usage in real-time</p>
+            
+            <!-- Period Selector -->
+            <div class="period-selector">
+                <button class="btn btn-period active" onclick="setPeriod('day')">Today</button>
+                <button class="btn btn-period" onclick="setPeriod('week')">This Week</button>
+                <button class="btn btn-period" onclick="setPeriod('month')">This Month</button>
+            </div>
+        </div>
+
+        <!-- Summary Stats -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <p>Browser Visits</p>
+                    <h3 id="stat-browser">-</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <p>Apps Used</p>
+                    <h3 id="stat-apps">-</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <p>Files Modified</p>
+                    <h3 id="stat-files">-</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <p>Commands Run</p>
+                    <h3 id="stat-commands">-</h3>
+                </div>
+            </div>
+        </div>
+
+        <!-- Activity Timeline -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h2>📊 Activity Timeline (Hourly)</h2>
+                        <div class="chart-container">
+                            <canvas id="timelineChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Apps and Websites -->
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h2>💻 Top Applications</h2>
+                        <div class="chart-container">
+                            <canvas id="appsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h2>🌐 Top Websites</h2>
+                        <div class="chart-container">
+                            <canvas id="websitesChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Activity -->
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h2>📁 File Operations</h2>
+                        <div class="chart-container">
+                            <canvas id="fileOperationsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h2>📄 File Types</h2>
+                        <div class="chart-container">
+                            <canvas id="fileTypesChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Refresh Button -->
+    <button class="refresh-btn" onclick="refreshDashboard()" title="Refresh Dashboard">
+        ↻
+    </button>
+
+    <script>
+        let currentPeriod = 'day';
+        let charts = {};
+
+        // Set period and refresh
+        function setPeriod(period) {
+            currentPeriod = period;
+            document.querySelectorAll('.btn-period').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            refreshDashboard();
+        }
+
+        // Fetch and update summary stats
+        async function updateSummary() {
+            try {
+                const response = await fetch('/api/analytics/summary');
+                const data = await response.json();
+                
+                document.getElementById('stat-browser').textContent = data.total_browser_visits.toLocaleString();
+                document.getElementById('stat-apps').textContent = data.total_apps_used.toLocaleString();
+                document.getElementById('stat-files').textContent = data.total_file_operations.toLocaleString();
+                document.getElementById('stat-commands').textContent = data.total_commands.toLocaleString();
+            } catch (error) {
+                console.error('Error fetching summary:', error);
+            }
+        }
+
+        // Update timeline chart
+        async function updateTimeline() {
+            try {
+                const response = await fetch(`/api/analytics/timeline?period=${currentPeriod}`);
+                const data = await response.json();
+                
+                const labels = data.map(d => `${d.hour}:00`);
+                const browserData = data.map(d => d.browser);
+                const appData = data.map(d => d.apps);
+                const fileData = data.map(d => d.files);
+                const terminalData = data.map(d => d.terminal);
+                
+                if (charts.timeline) {
+                    charts.timeline.destroy();
+                }
+                
+                const ctx = document.getElementById('timelineChart').getContext('2d');
+                charts.timeline = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Browser',
+                                data: browserData,
+                                borderColor: '#667eea',
+                                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                tension: 0.4
+                            },
+                            {
+                                label: 'Apps',
+                                data: appData,
+                                borderColor: '#f093fb',
+                                backgroundColor: 'rgba(240, 147, 251, 0.1)',
+                                tension: 0.4
+                            },
+                            {
+                                label: 'Files',
+                                data: fileData,
+                                borderColor: '#4facfe',
+                                backgroundColor: 'rgba(79, 172, 254, 0.1)',
+                                tension: 0.4
+                            },
+                            {
+                                label: 'Terminal',
+                                data: terminalData,
+                                borderColor: '#43e97b',
+                                backgroundColor: 'rgba(67, 233, 123, 0.1)',
+                                tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top'
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error updating timeline:', error);
+            }
+        }
+
+        // Update apps chart
+        async function updateApps() {
+            try {
+                const response = await fetch(`/api/analytics/apps?period=${currentPeriod}`);
+                const data = await response.json();
+                
+                const labels = data.map(d => d.app_name);
+                const hours = data.map(d => d.total_hours);
+                
+                if (charts.apps) {
+                    charts.apps.destroy();
+                }
+                
+                const ctx = document.getElementById('appsChart').getContext('2d');
+                charts.apps = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Hours Used',
+                            data: hours,
+                            backgroundColor: [
+                                '#667eea', '#764ba2', '#f093fb', '#4facfe',
+                                '#43e97b', '#fa709a', '#fee140', '#30cfd0',
+                                '#a8edea', '#fed6e3'
+                            ]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Hours'
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error updating apps:', error);
+            }
+        }
+
+        // Update websites chart
+        async function updateWebsites() {
+            try {
+                const response = await fetch(`/api/analytics/websites?period=${currentPeriod}`);
+                const data = await response.json();
+                
+                const labels = data.map(d => d.domain.substring(0, 30));
+                const visits = data.map(d => d.visits);
+                
+                if (charts.websites) {
+                    charts.websites.destroy();
+                }
+                
+                const ctx = document.getElementById('websitesChart').getContext('2d');
+                charts.websites = new Chart(ctx, {
+                    type: 'horizontalBar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Visits',
+                            data: visits,
+                            backgroundColor: '#667eea'
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error updating websites:', error);
+            }
+        }
+
+        // Update file charts
+        async function updateFiles() {
+            try {
+                const response = await fetch(`/api/analytics/files?period=${currentPeriod}`);
+                const data = await response.json();
+                
+                // File operations pie chart
+                const operationLabels = data.by_event.map(d => d.event);
+                const operationCounts = data.by_event.map(d => d.count);
+                
+                if (charts.fileOps) {
+                    charts.fileOps.destroy();
+                }
+                
+                const ctx1 = document.getElementById('fileOperationsChart').getContext('2d');
+                charts.fileOps = new Chart(ctx1, {
+                    type: 'doughnut',
+                    data: {
+                        labels: operationLabels,
+                        datasets: [{
+                            data: operationCounts,
+                            backgroundColor: ['#667eea', '#f093fb', '#4facfe', '#43e97b']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+                
+                // File types bar chart
+                const typeLabels = data.by_type.map(d => d.type);
+                const typeCounts = data.by_type.map(d => d.count);
+                
+                if (charts.fileTypes) {
+                    charts.fileTypes.destroy();
+                }
+                
+                const ctx2 = document.getElementById('fileTypesChart').getContext('2d');
+                charts.fileTypes = new Chart(ctx2, {
+                    type: 'bar',
+                    data: {
+                        labels: typeLabels,
+                        datasets: [{
+                            label: 'Count',
+                            data: typeCounts,
+                            backgroundColor: '#764ba2'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error updating files:', error);
+            }
+        }
+
+        // Refresh entire dashboard
+        async function refreshDashboard() {
+            await updateSummary();
+            await updateTimeline();
+            await updateApps();
+            await updateWebsites();
+            await updateFiles();
+        }
+
+        // Auto-refresh every 30 seconds
+        setInterval(refreshDashboard, 30000);
+
+        // Initial load
+        refreshDashboard();
+    </script>
+</body>
+</html>
