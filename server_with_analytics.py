@@ -4,7 +4,7 @@ Enhanced Activity Monitoring Server with Database and Analytics
 
 from flask import Flask, request, jsonify, render_template
 from flask_cors import CORS
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, extract
 import json
 
@@ -20,6 +20,27 @@ CORS(app)
 # Initialize database
 init_db()
 
+# Define IST timezone (UTC+5:30)
+IST = timezone(timedelta(hours=5, minutes=30))
+
+def get_ist_now():
+    """Get current time in IST"""
+    return datetime.now(IST)
+
+def utc_to_ist(utc_dt):
+    """Convert UTC datetime to IST"""
+    if utc_dt.tzinfo is None:
+        # If naive datetime, assume it's UTC
+        utc_dt = utc_dt.replace(tzinfo=timezone.utc)
+    return utc_dt.astimezone(IST)
+
+def format_ist_time(dt):
+    """Format datetime in IST"""
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    ist_time = dt.astimezone(IST)
+    return ist_time.strftime('%Y-%m-%d %H:%M:%S')
+
 # Color codes for terminal output
 class Colors:
     HEADER = '\033[95m'
@@ -33,7 +54,7 @@ class Colors:
 
 def log_activity(activity_type, data):
     """Pretty print activity to terminal"""
-    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    timestamp = get_ist_now().strftime('%Y-%m-%d %H:%M:%S IST')
     
     print(f"\n{Colors.BOLD}{'='*80}{Colors.END}")
     print(f"{Colors.HEADER}[{timestamp}] {activity_type.upper()}{Colors.END}")
@@ -65,12 +86,26 @@ def receive_browser_activity():
     # Store in database
     session = get_session()
     try:
+        # Parse timestamp and ensure it's in UTC for storage
+        visit_time_str = data.get('visit_time')
+        if visit_time_str:
+            try:
+                visit_time = datetime.fromisoformat(visit_time_str.replace('Z', '+00:00'))
+                if visit_time.tzinfo is None:
+                    visit_time = visit_time.replace(tzinfo=timezone.utc)
+                else:
+                    visit_time = visit_time.astimezone(timezone.utc)
+            except:
+                visit_time = datetime.now(timezone.utc)
+        else:
+            visit_time = datetime.now(timezone.utc)
+        
         activity = BrowserActivity(
             computer_name=data.get('computer_name', 'unknown'),
             url=data.get('url', ''),
             title=data.get('title', ''),
             is_incognito=data.get('is_incognito', False),
-            timestamp=datetime.fromisoformat(data.get('visit_time', datetime.now().isoformat()))
+            timestamp=visit_time.replace(tzinfo=None)  # Store as naive UTC
         )
         session.add(activity)
         session.commit()
@@ -249,29 +284,27 @@ def get_summary():
 @app.route('/api/analytics/apps', methods=['GET'])
 def get_app_analytics():
     """Get application usage analytics"""
-    period = request.args.get('period', 'day')  # day, week, month
+    period = request.args.get('period', 'day')
     session = get_session()
     
     try:
-        # Calculate date range
-        now = datetime.now()
+        # Calculate date range in UTC
+        now = datetime.now(timezone.utc)
         if period == 'day':
             start_date = now - timedelta(days=1)
         elif period == 'week':
             start_date = now - timedelta(weeks=1)
-        else:  # month
+        else:
             start_date = now - timedelta(days=30)
         
-        # Get top apps by usage time
+        # Get app usage stats
         top_apps = session.query(
             AppActivity.app_name,
             func.sum(AppActivity.duration_seconds).label('total_seconds'),
             func.count(AppActivity.id).label('session_count')
         ).filter(
-            AppActivity.timestamp >= start_date
-        ).group_by(
-            AppActivity.app_name
-        ).order_by(
+            AppActivity.timestamp >= start_date.replace(tzinfo=None)
+        ).group_by(AppActivity.app_name).order_by(
             func.sum(AppActivity.duration_seconds).desc()
         ).limit(10).all()
         
@@ -297,7 +330,8 @@ def get_website_analytics():
     session = get_session()
     
     try:
-        now = datetime.now()
+        # Calculate date range in UTC
+        now = datetime.now(timezone.utc)
         if period == 'day':
             start_date = now - timedelta(days=1)
         elif period == 'week':
@@ -309,7 +343,7 @@ def get_website_analytics():
         from urllib.parse import urlparse
         
         visits = session.query(BrowserActivity).filter(
-            BrowserActivity.timestamp >= start_date
+            BrowserActivity.timestamp >= start_date.replace(tzinfo=None)
         ).all()
         
         # Group by domain
@@ -331,15 +365,20 @@ def get_website_analytics():
     finally:
         session.close()
 
-
-@app.route('/api/analytics/timeline', methods=['GET'])
-def get_timeline():
-    """Get activity timeline by hour"""
+@app.route('/api/analytics/domain-details', methods=['GET'])
+def get_domain_details():
+    """Get detailed URL information for a specific domain"""
+    domain = request.args.get('domain')
     period = request.args.get('period', 'day')
+    
+    if not domain:
+        return jsonify({'error': 'Domain parameter required'}), 400
+    
     session = get_session()
     
     try:
-        now = datetime.now()
+        # Calculate date range in UTC
+        now = datetime.now(timezone.utc)
         if period == 'day':
             start_date = now - timedelta(days=1)
         elif period == 'week':
@@ -347,44 +386,97 @@ def get_timeline():
         else:
             start_date = now - timedelta(days=30)
         
-        # Get activity counts by hour
-        browser_by_hour = session.query(
-            extract('hour', BrowserActivity.timestamp).label('hour'),
-            func.count(BrowserActivity.id).label('count')
-        ).filter(
-            BrowserActivity.timestamp >= start_date
-        ).group_by('hour').all()
+        from urllib.parse import urlparse
         
-        app_by_hour = session.query(
-            extract('hour', AppActivity.timestamp).label('hour'),
-            func.count(AppActivity.id).label('count')
-        ).filter(
-            AppActivity.timestamp >= start_date
-        ).group_by('hour').all()
+        # Get all visits for this domain
+        visits = session.query(BrowserActivity).filter(
+            BrowserActivity.timestamp >= start_date.replace(tzinfo=None)
+        ).order_by(BrowserActivity.timestamp.desc()).all()
         
-        file_by_hour = session.query(
-            extract('hour', FileActivity.timestamp).label('hour'),
-            func.count(FileActivity.id).label('count')
-        ).filter(
-            FileActivity.timestamp >= start_date
-        ).group_by('hour').all()
+        # Filter by domain and convert timestamps to IST
+        domain_visits = []
+        for visit in visits:
+            try:
+                visit_domain = urlparse(visit.url).netloc or visit.url
+                if visit_domain == domain:
+                    domain_visits.append({
+                        'url': visit.url,
+                        'title': visit.title,
+                        'timestamp': format_ist_time(visit.timestamp),  # Convert to IST
+                        'computer_name': visit.computer_name,
+                        'is_incognito': visit.is_incognito
+                    })
+            except:
+                pass
         
-        terminal_by_hour = session.query(
-            extract('hour', TerminalActivity.timestamp).label('hour'),
-            func.count(TerminalActivity.id).label('count')
-        ).filter(
-            TerminalActivity.timestamp >= start_date
-        ).group_by('hour').all()
+        return jsonify(domain_visits), 200
+    finally:
+        session.close()
+
+
+
+
+@app.route('/api/analytics/timeline', methods=['GET'])
+def get_timeline():
+    """Get activity timeline by hour (in IST)"""
+    period = request.args.get('period', 'day')
+    session = get_session()
+    
+    try:
+        # Calculate date range in UTC
+        now = datetime.now(timezone.utc)
+        if period == 'day':
+            start_date = now - timedelta(days=1)
+        elif period == 'week':
+            start_date = now - timedelta(weeks=1)
+        else:
+            start_date = now - timedelta(days=30)
+        
+        # Get all activities
+        browser_activities = session.query(BrowserActivity).filter(
+            BrowserActivity.timestamp >= start_date.replace(tzinfo=None)
+        ).all()
+        
+        app_activities = session.query(AppActivity).filter(
+            AppActivity.timestamp >= start_date.replace(tzinfo=None)
+        ).all()
+        
+        file_activities = session.query(FileActivity).filter(
+            FileActivity.timestamp >= start_date.replace(tzinfo=None)
+        ).all()
+        
+        terminal_activities = session.query(TerminalActivity).filter(
+            TerminalActivity.timestamp >= start_date.replace(tzinfo=None)
+        ).all()
+        
+        # Count by IST hour
+        hour_counts = {i: {'browser': 0, 'apps': 0, 'files': 0, 'terminal': 0} for i in range(24)}
+        
+        for activity in browser_activities:
+            ist_time = utc_to_ist(activity.timestamp)
+            hour_counts[ist_time.hour]['browser'] += 1
+        
+        for activity in app_activities:
+            ist_time = utc_to_ist(activity.timestamp)
+            hour_counts[ist_time.hour]['apps'] += 1
+        
+        for activity in file_activities:
+            ist_time = utc_to_ist(activity.timestamp)
+            hour_counts[ist_time.hour]['files'] += 1
+        
+        for activity in terminal_activities:
+            ist_time = utc_to_ist(activity.timestamp)
+            hour_counts[ist_time.hour]['terminal'] += 1
         
         # Create 24-hour timeline
         timeline = []
         for hour in range(24):
             timeline.append({
                 'hour': hour,
-                'browser': next((h.count for h in browser_by_hour if h.hour == hour), 0),
-                'apps': next((h.count for h in app_by_hour if h.hour == hour), 0),
-                'files': next((h.count for h in file_by_hour if h.hour == hour), 0),
-                'terminal': next((h.count for h in terminal_by_hour if h.hour == hour), 0)
+                'browser': hour_counts[hour]['browser'],
+                'apps': hour_counts[hour]['apps'],
+                'files': hour_counts[hour]['files'],
+                'terminal': hour_counts[hour]['terminal']
             })
         
         return jsonify(timeline), 200
@@ -399,7 +491,8 @@ def get_file_analytics():
     session = get_session()
     
     try:
-        now = datetime.now()
+        # Calculate date range in UTC
+        now = datetime.now(timezone.utc)
         if period == 'day':
             start_date = now - timedelta(days=1)
         elif period == 'week':
@@ -412,14 +505,14 @@ def get_file_analytics():
             FileActivity.event_type,
             func.count(FileActivity.id).label('count')
         ).filter(
-            FileActivity.timestamp >= start_date
+            FileActivity.timestamp >= start_date.replace(tzinfo=None)
         ).group_by(FileActivity.event_type).all()
         
         by_file_type = session.query(
             FileActivity.file_type,
             func.count(FileActivity.id).label('count')
         ).filter(
-            FileActivity.timestamp >= start_date
+            FileActivity.timestamp >= start_date.replace(tzinfo=None)
         ).group_by(FileActivity.file_type).order_by(
             func.count(FileActivity.id).desc()
         ).limit(10).all()
@@ -447,18 +540,19 @@ def health_check():
     """Health check endpoint"""
     return jsonify({
         'status': 'healthy',
-        'timestamp': datetime.now().isoformat()
+        'timestamp': get_ist_now().isoformat()
     }), 200
 
 
 if __name__ == '__main__':
     print(f"{Colors.BOLD}{Colors.GREEN}")
     print("="*80)
-    print("  ACTIVITY MONITORING SERVER WITH ANALYTICS")
+    print("  ACTIVITY MONITORING SERVER WITH ANALYTICS (IST Timezone)")
     print("="*80)
     print(f"{Colors.END}")
     print(f"{Colors.CYAN}Server running on: {Colors.YELLOW}http://0.0.0.0:5555{Colors.END}")
     print(f"{Colors.CYAN}Dashboard: {Colors.YELLOW}http://localhost:5555{Colors.END}")
+    print(f"{Colors.CYAN}Timezone: {Colors.YELLOW}IST (UTC+5:30){Colors.END}")
     print(f"{Colors.CYAN}Endpoints:{Colors.END}")
     print(f"  • /api/activity         - Browser activity")
     print(f"  • /api/app-activity     - Application usage")

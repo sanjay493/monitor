@@ -93,66 +93,197 @@
             padding: 20px;
             color: #667eea;
         }
+
+ /* Modal Styles */
+        .domain-modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+        }
+        .domain-modal-content {
+            background: white;
+            margin: 50px auto;
+            padding: 0;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 1000px;
+            max-height: 80vh;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideDown 0.3s ease;
+        }
+        @keyframes slideDown {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .modal-header-custom {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px 30px;
+            border-radius: 15px 15px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header-custom h3 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+        .close-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .close-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: rotate(90deg);
+        }
+        .modal-body-custom {
+            padding: 30px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+        .url-item {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .url-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .url-item .url-link {
+            color: #667eea;
+            font-weight: 600;
+            font-size: 1.05rem;
+            word-break: break-all;
+            text-decoration: none;
+            display: block;
+            margin-bottom: 8px;
+        }
+        .url-item .url-link:hover {
+            color: #764ba2;
+            text-decoration: underline;
+        }
+        .url-item .url-title {
+            color: #495057;
+            font-size: 0.95rem;
+            margin-bottom: 8px;
+        }
+        .url-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            font-size: 0.85rem;
+            color: #6c757d;
+        }
+        .url-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .badge-custom {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge-incognito {
+            background: #ffc107;
+            color: #000;
+        }
+        .badge-normal {
+            background: #28a745;
+            color: white;
+        }
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+        .timezone-badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+
+
     </style>
 </head>
 <body>
     <div class="dashboard-container">
         <!-- Header -->
         <div class="header">
-            <h1>🔍 Activity Monitor Dashboard</h1>
-            <p class="text-muted">Track your computer and internet usage in real-time</p>
+            <h1>🔍 Activity Monitor Dashboard <span class="timezone-badge">🕐 IST (UTC+5:30)</span></h1>
+            <p class="text-muted">Track your computer and internet usage in real-time - All times shown in Indian Standard Time</p>
             
             <!-- Period Selector -->
             <div class="period-selector">
-                <button class="btn btn-period active" onclick="setPeriod('day')">Today</button>
-                <button class="btn btn-period" onclick="setPeriod('week')">This Week</button>
-                <button class="btn btn-period" onclick="setPeriod('month')">This Month</button>
+                <button class="btn btn-outline-primary btn-period active" onclick="changePeriod('day')">Today</button>
+                <button class="btn btn-outline-primary btn-period" onclick="changePeriod('week')">This Week</button>
+                <button class="btn btn-outline-primary btn-period" onclick="changePeriod('month')">This Month</button>
             </div>
         </div>
 
-        <!-- Summary Stats -->
-        <div class="row mb-4">
-            <div class="col-md-3">
+        <!-- Summary Cards -->
+        <div class="row">
+            <div class="col-md-4 mb-3">
                 <div class="stat-card">
                     <p>Browser Visits</p>
-                    <h3 id="stat-browser">-</h3>
+                    <h3 id="browserVisits">0</h3>
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4 mb-3">
                 <div class="stat-card">
                     <p>Apps Used</p>
-                    <h3 id="stat-apps">-</h3>
+                    <h3 id="appsUsed">0</h3>
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4 mb-3">
                 <div class="stat-card">
-                    <p>Files Modified</p>
-                    <h3 id="stat-files">-</h3>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="stat-card">
-                    <p>Commands Run</p>
-                    <h3 id="stat-commands">-</h3>
+                    <p>File Operations</p>
+                    <h3 id="fileOps">0</h3>
                 </div>
             </div>
         </div>
 
-        <!-- Activity Timeline -->
-        <div class="row">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-body">
-                        <h2>📊 Activity Timeline (Hourly)</h2>
-                        <div class="chart-container">
-                            <canvas id="timelineChart"></canvas>
-                        </div>
-                    </div>
+        <!-- Timeline Chart -->
+        <div class="card">
+            <div class="card-body">
+                <h2>📊 Activity Timeline by Hour (IST)</h2>
+                <div class="chart-container">
+                    <canvas id="timelineChart"></canvas>
                 </div>
             </div>
         </div>
 
-        <!-- Top Apps and Websites -->
+        <!-- Apps and Websites Row -->
         <div class="row">
             <div class="col-md-6">
                 <div class="card">
@@ -167,7 +298,7 @@
             <div class="col-md-6">
                 <div class="card">
                     <div class="card-body">
-                        <h2>🌐 Top Websites</h2>
+                        <h2>🌐 Top Websites (Click to see details)</h2>
                         <div class="chart-container">
                             <canvas id="websitesChart"></canvas>
                         </div>
@@ -176,7 +307,7 @@
             </div>
         </div>
 
-        <!-- File Activity -->
+        <!-- File Activity Row -->
         <div class="row">
             <div class="col-md-6">
                 <div class="card">
@@ -201,35 +332,60 @@
         </div>
     </div>
 
+   <!-- Domain Details Modal -->
+    <div id="domainModal" class="domain-modal">
+        <div class="domain-modal-content">
+            <div class="modal-header-custom">
+                <h3 id="modalTitle">Domain Details</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body-custom" id="modalBody">
+                <div class="loading">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+
     <!-- Refresh Button -->
     <button class="refresh-btn" onclick="refreshDashboard()" title="Refresh Dashboard">
-        ↻
+        🔄
     </button>
 
     <script>
         let currentPeriod = 'day';
-        let charts = {};
+        let charts = {
+            timeline: null,
+            apps: null,
+            websites: null,
+            fileOps: null,
+            fileTypes: null
+        };
 
-        // Set period and refresh
-        function setPeriod(period) {
+        // Change time period
+        function changePeriod(period) {
             currentPeriod = period;
-            document.querySelectorAll('.btn-period').forEach(btn => btn.classList.remove('active'));
+            
+            // Update button states
+            document.querySelectorAll('.btn-period').forEach(btn => {
+                btn.classList.remove('active');
+            });
             event.target.classList.add('active');
+            
+            // Refresh all charts
             refreshDashboard();
         }
 
-        // Fetch and update summary stats
+        // Update summary statistics
         async function updateSummary() {
             try {
                 const response = await fetch('/api/analytics/summary');
                 const data = await response.json();
                 
-                document.getElementById('stat-browser').textContent = data.total_browser_visits.toLocaleString();
-                document.getElementById('stat-apps').textContent = data.total_apps_used.toLocaleString();
-                document.getElementById('stat-files').textContent = data.total_file_operations.toLocaleString();
-                document.getElementById('stat-commands').textContent = data.total_commands.toLocaleString();
+                document.getElementById('browserVisits').textContent = data.total_browser_visits;
+                document.getElementById('appsUsed').textContent = data.total_apps_used;
+                document.getElementById('fileOps').textContent = data.total_file_operations;
             } catch (error) {
-                console.error('Error fetching summary:', error);
+                console.error('Error updating summary:', error);
             }
         }
 
@@ -240,10 +396,6 @@
                 const data = await response.json();
                 
                 const labels = data.map(d => `${d.hour}:00`);
-                const browserData = data.map(d => d.browser);
-                const appData = data.map(d => d.apps);
-                const fileData = data.map(d => d.files);
-                const terminalData = data.map(d => d.terminal);
                 
                 if (charts.timeline) {
                     charts.timeline.destroy();
@@ -257,30 +409,34 @@
                         datasets: [
                             {
                                 label: 'Browser',
-                                data: browserData,
+                                data: data.map(d => d.browser),
                                 borderColor: '#667eea',
                                 backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                fill: true,
                                 tension: 0.4
                             },
                             {
                                 label: 'Apps',
-                                data: appData,
+                                data: data.map(d => d.apps),
                                 borderColor: '#f093fb',
                                 backgroundColor: 'rgba(240, 147, 251, 0.1)',
+                                fill: true,
                                 tension: 0.4
                             },
                             {
                                 label: 'Files',
-                                data: fileData,
+                                data: data.map(d => d.files),
                                 borderColor: '#4facfe',
                                 backgroundColor: 'rgba(79, 172, 254, 0.1)',
+                                fill: true,
                                 tension: 0.4
                             },
                             {
                                 label: 'Terminal',
-                                data: terminalData,
+                                data: data.map(d => d.terminal),
                                 borderColor: '#43e97b',
                                 backgroundColor: 'rgba(67, 233, 123, 0.1)',
+                                fill: true,
                                 tension: 0.4
                             }
                         ]
@@ -290,13 +446,26 @@
                         maintainAspectRatio: false,
                         plugins: {
                             legend: {
-                                display: true,
                                 position: 'top'
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false
                             }
                         },
                         scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Hour (IST)'
+                                }
+                            },
                             y: {
-                                beginAtZero: true
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Activity Count'
+                                }
                             }
                         }
                     }
@@ -312,7 +481,7 @@
                 const response = await fetch(`/api/analytics/apps?period=${currentPeriod}`);
                 const data = await response.json();
                 
-                const labels = data.map(d => d.app_name);
+                const labels = data.map(d => d.app_name.substring(0, 20));
                 const hours = data.map(d => d.total_hours);
                 
                 if (charts.apps) {
@@ -390,6 +559,13 @@
                             legend: {
                                 display: false
                             }
+                        },
+onClick: (event, activeElements) => {
+                            if (activeElements.length > 0) {
+                                const index = activeElements[0].index;
+                                const domain = data[index].domain;
+                                showDomainDetails(domain);
+                            }
                         }
                     }
                 });
@@ -397,6 +573,73 @@
                 console.error('Error updating websites:', error);
             }
         }
+
+  // Show domain details modal
+        async function showDomainDetails(domain) {
+            const modal = document.getElementById('domainModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalBody = document.getElementById('modalBody');
+            
+            // Show modal
+            modal.style.display = 'block';
+            modalTitle.textContent = `🌐 ${domain}`;
+            modalBody.innerHTML = '<div class="loading">Loading URL details...</div>';
+            
+            try {
+                const response = await fetch(`/api/analytics/domain-details?domain=${encodeURIComponent(domain)}&period=${currentPeriod}`);
+                const urls = await response.json();
+                
+                if (urls.length === 0) {
+                    modalBody.innerHTML = '<div class="no-data">No URLs found for this domain</div>';
+                    return;
+                }
+                
+                // Build URL list
+                let html = '';
+                urls.forEach(url => {
+                    const incognitoClass = url.is_incognito ? 'badge-incognito' : 'badge-normal';
+                    const incognitoText = url.is_incognito ? '🔒 Incognito' : '✓ Normal';
+                    
+                    html += `
+                        <div class="url-item">
+                            <a href="${url.url}" target="_blank" class="url-link">${url.url}</a>
+                            <div class="url-title">${url.title || 'No Title'}</div>
+                            <div class="url-meta">
+                                <div class="url-meta-item">
+                                    <strong>⏰ Time (IST):</strong> ${url.timestamp}
+                                </div>
+                                <div class="url-meta-item">
+                                    <strong>💻 Computer:</strong> ${url.computer_name}
+                                </div>
+                                <div class="url-meta-item">
+                                    <span class="badge-custom ${incognitoClass}">${incognitoText}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                modalBody.innerHTML = html;
+            } catch (error) {
+                console.error('Error loading domain details:', error);
+                modalBody.innerHTML = '<div class="no-data">Error loading domain details</div>';
+            }
+        }
+
+        // Close modal
+        function closeModal() {
+            document.getElementById('domainModal').style.display = 'none';
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('domainModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+
 
         // Update file charts
         async function updateFiles() {
